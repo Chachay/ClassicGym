@@ -89,6 +89,6 @@ class quadraticCostModel(CostModel):
 
         L = q_vec.transpose()*Q_weight*q_vec + u_vec.transpose()*R_weight*u_vec\
             + q_weight.transpose()*q_vec + r_weight.transpose()*u_vec
-        V = q_vec.transpose()*Qf_weight*q_vec + q_weight.transpose()*q_vec
+        V = q_vec.transpose()*Qf_weight*q_vec + qf_weight.transpose()*q_vec
 
         return L, V

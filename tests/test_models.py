@@ -3,6 +3,7 @@ import unittest
 import numpy as np
 from scipy.integrate import solve_ivp
 
+from classic_gym.cost import quadraticCostModel
 from classic_gym.envs import CartPoleSwingUp, Evaporator, MobileRobot
 from classic_gym.model import EnvModel
 
@@ -32,3 +33,21 @@ class ModelTests(unittest.TestCase):
                 y, _, terminated, _, _ = env.step(u)
                 self.assertFalse(terminated)
                 np.testing.assert_allclose(y, reference.y[:, -1], rtol=2e-7, atol=2e-9)
+
+    def test_discrete_model_for_straight_motion(self):
+        with MobileRobot() as env:
+            x, u = np.array([.2, .3, 0.]), np.array([.3, .3])
+            A, B, g = env.model.gen_dmodel(x, u, .05)
+            self.assertEqual(A.shape, (3, 3))
+            self.assertEqual(B.shape, (3, 2))
+            self.assertEqual(g.shape, (3,))
+            np.testing.assert_allclose(A @ x + B @ u + g, [.215, .3, 0.], atol=1e-14)
+            np.testing.assert_allclose(B[2], [.05 / .235, -.05 / .235])
+
+    def test_terminal_linear_cost(self):
+        cost = quadraticCostModel(Q=np.eye(2), R=np.eye(1), q=np.ones(2),
+                                  r=np.zeros(1), Q_term=np.eye(2),
+                                  q_term=np.array([2., -3.]), NX=2, NU=1)
+        x = np.array([1., 2.])
+        self.assertEqual(cost.V(x).item(), 1.)
+        np.testing.assert_allclose(cost.Vq(x), [[4., 1.]])

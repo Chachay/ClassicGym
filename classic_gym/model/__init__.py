@@ -37,8 +37,8 @@ class EnvModel(object):
 
     def gen_dmodel(self, x, u, dT):
         f = self.f(x, u)
-        A_c = self.Ju(x, u)
-        B_c = self.Jq(x, u)
+        A_c = self.Jq(x, u)
+        B_c = self.Ju(x, u)
 
         x = x.reshape((-1,1))
         u = u.reshape((-1,1))
@@ -46,7 +46,7 @@ class EnvModel(object):
         g_c = f - A_c@x - B_c@u
         B = np.hstack((B_c, g_c))
 
-        A_d, B_d, _, _, _ = cont2discrete((A_c, B, 0, 0), dT)
+        A_d, B_d, _, _, _ = cont2discrete((A_c, B, np.eye(self.NX), np.zeros_like(B)), dT)
         g_d = B_d[:,self.NU]
         B_d = B_d[:,0:self.NU]
 
