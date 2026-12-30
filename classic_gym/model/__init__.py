@@ -56,7 +56,7 @@ class EnvModel(object):
         k1x = self.f(x, u).ravel()
         k2x = self.f(x+k1x*dt/2, u).ravel()
         k3x = self.f(x+k2x*dt/2, u).ravel()
-        k4x = self.f(x+k3x*dt/2, u).ravel()
+        k4x = self.f(x+k3x*dt, u).ravel()
 
         x = x  + dt * (k1x/6 + k2x/3 + k3x/3 + k4x/6)
         return x
