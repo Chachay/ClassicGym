@@ -1,3 +1,4 @@
+from classic_gym._symbolic import squeeze_tensor
 import sympy as sy
 import numpy as np
 from scipy.signal import cont2discrete
@@ -36,12 +37,12 @@ class CostModel(object):
         Vq = V.jacobian(q)
         Vqq = sy.derive_by_array(Vq, q)
 
-        return (*[sy.lambdify([q,u], F, ["numpy"]) for F in [np.squeeze(Lqq), np.squeeze(Luu), np.squeeze(Luq), Lq, Lu, L]], 
-                *[sy.lambdify([q], F, ["numpy"]) for F in [np.squeeze(Vqq), Vq, V]])
+        return (*[sy.lambdify([q,u], F, ["numpy"]) for F in [squeeze_tensor(Lqq), squeeze_tensor(Luu), squeeze_tensor(Luq), Lq, Lu, L]],
+                *[sy.lambdify([q], F, ["numpy"]) for F in [squeeze_tensor(Vqq), Vq, V]])
 
 class quadraticCostModel(CostModel):
     def __init__(self, Q=None, R=None, q=None, r=None,
-                       Q_term=None, q_term=None, 
+                       Q_term=None, q_term=None,
                        x_ref=None, NX=None, NU=None):
         assert NX != None
         assert NU != None
@@ -70,7 +71,7 @@ class quadraticCostModel(CostModel):
             self.x_ref = x_ref
 
         super().__init__(NX=NX, NU=NU)
-    
+
     def gen_cost_sympy_function(self):
         q = sy.symbols('q:{0}'.format(self.NX))
         u = sy.symbols('u:{0}'.format(self.NU))
