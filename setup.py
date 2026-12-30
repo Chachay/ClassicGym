@@ -2,10 +2,10 @@ import setuptools
 
 setuptools.setup(
     name="ClassicGym", 
-    version="0.0.1",
+    version="0.1.0",
     author="Chachay",
     author_email="Chachay@users.noreply.github.com",
-    description="OpenAI Gym environments for classic (nonlinear) problems",
+    description="Gymnasium environments for classic (nonlinear) problems",
     url="https://github.com/Chachay/ClassicGym",
     packages=setuptools.find_packages(),
     classifiers=[
@@ -13,8 +13,8 @@ setuptools.setup(
         "License :: OSI Approved :: MIT License",
         "Operating System :: OS Independent",
     ],
-    python_requires='>=3.6',
+    python_requires='>=3.10',
     install_requires=[
-      'sympy', 'scipy', 'matplotlib', 'numpy>=1.10.4', 'gym>=0.17.2'
+      'sympy>=1.14', 'scipy>=1.10', 'matplotlib>=3.7', 'numpy>=1.24', 'gymnasium>=1.2,<2'
     ],
 )

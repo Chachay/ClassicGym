@@ -1,6 +1,6 @@
 import argparse
 
-import gym
+import gymnasium as gym
 import classic_gym
 import numpy as np
 
@@ -111,39 +111,24 @@ class DDP(object):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--env",
-        type=str,
-        default="cartpole-swingup-v0",
-        help="Cart pole balancing environment on AgX Dynamics",
-    )
+    parser.add_argument("--env", default="cartpole-swingup-v0",
+                        choices=["cartpole-swingup-v0", "mobile-v0"])
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--steps", type=int, default=None)
+    parser.add_argument("--render", action="store_true")
     args = parser.parse_args()
 
-    env = gym.make(args.env)
-    timestep_limit = env.spec.max_episode_steps 
-    obs_space = env.observation_space
-    action_space = env.action_space
+    with gym.make(args.env, render_mode="human" if args.render else None) as env:
+        system = env.unwrapped
+        controller = DDP(system.cost, system.model, 30, system.dT, system.NX, system.NU)
+        obs, _ = env.reset(seed=args.seed)
+        for t in range(args.steps if args.steps is not None else env.spec.max_episode_steps):
+            action = controller.act(obs)
+            obs, _, terminated, truncated, _ = env.step(action)
+            print(f"step {t}: observe: {obs} act:{action}")
+            if terminated or truncated:
+                break
 
-    print("Env Name:", args.env)
-    print("Observation space:", obs_space)
-    print("Action space:", action_space)
-
-    T = 30 # time horizon
-    dT = env.dT
-    controller = DDP(env.cost, env.model, 
-                     T, dT, 
-                     obs_space.high.shape[0], 
-                     action_space.high.shape[0])
-
-    o = env.reset()
-    for t in range(timestep_limit):
-        act = controller.act(o)
-        o, _, _, _ = env.step(act)
-        print("step {}: observe: {} act:{}".format(t, o, act))
-        if t % 2 == 0:
-            env.render()
-    
-    print("Done")
 
 if __name__ == "__main__":
     main()

@@ -1,5 +1,1 @@
-gym==0.17.2
-matplotlib
-numpy 
-scipy
-sympy
+-e .
