@@ -1,4 +1,4 @@
-from classic_gym._symbolic import squeeze_tensor
+from classic_gym._symbolic import lambdify_tensor
 import sympy as sy
 import numpy as np
 from scipy.signal import cont2discrete
@@ -37,8 +37,18 @@ class CostModel(object):
         Vq = V.jacobian(q)
         Vqq = sy.derive_by_array(Vq, q)
 
-        return (*[sy.lambdify([q,u], F, ["numpy"]) for F in [squeeze_tensor(Lqq), squeeze_tensor(Luu), squeeze_tensor(Luq), Lq, Lu, L]],
-                *[sy.lambdify([q], F, ["numpy"]) for F in [squeeze_tensor(Vqq), Vq, V]])
+        return (
+            lambdify_tensor([q, u], Lqq),
+            lambdify_tensor([q, u], Luu),
+            lambdify_tensor([q, u], Luq),
+            sy.lambdify([q, u], Lq, "numpy"),
+            sy.lambdify([q, u], Lu, "numpy"),
+            sy.lambdify([q, u], L, "numpy"),
+            lambdify_tensor([q], Vqq),
+            sy.lambdify([q], Vq, "numpy"),
+            sy.lambdify([q], V, "numpy"),
+        )
+
 
 class quadraticCostModel(CostModel):
     def __init__(self, Q=None, R=None, q=None, r=None,

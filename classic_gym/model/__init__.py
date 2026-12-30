@@ -1,4 +1,4 @@
-from classic_gym._symbolic import squeeze_tensor
+from classic_gym._symbolic import lambdify_tensor
 import sympy as sy
 import numpy as np
 from scipy.signal import cont2discrete
@@ -28,9 +28,9 @@ class EnvModel(object):
         Huu = sy.derive_by_array(Ju, u)
         Huq = sy.derive_by_array(Ju, q)
 
-        return (sy.lambdify([q,u], squeeze_tensor(Hqq), ["numpy"]),
-                sy.lambdify([q,u], squeeze_tensor(Huu), ["numpy"]),
-                sy.lambdify([q,u], squeeze_tensor(Huq), ["numpy"]),
+        return (lambdify_tensor([q, u], Hqq),
+                lambdify_tensor([q, u], Huu),
+                lambdify_tensor([q, u], Huq),
                 sy.lambdify([q,u], Jq, ["numpy"]),
                 sy.lambdify([q,u], Ju, ["numpy"]),
                 sy.lambdify([q,u], f, ["numpy"]))
