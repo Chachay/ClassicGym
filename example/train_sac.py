@@ -2,10 +2,9 @@
     A training script of SAC
 """
 import argparse
-from distutils.version import LooseVersion
 import functools
 
-import gym
+import gymnasium as gym
 import classic_gym
 import numpy as np
 import torch
@@ -19,24 +18,37 @@ from pfrl.nn.lmbda import Lambda
 from pfrl import replay_buffers
 from pfrl import utils
 
-# [Gym Wrappers \| alexandervandekleut\.github\.io](https://alexandervandekleut.github.io/gym-wrappers/)
-class NormalizeObsSpace(gym.ObservationWrapper):
-    """Normalize a Box action space to [-1, 1]^n."""
-    def __init__(self, env):
-        super().__init__(env)
-        assert isinstance(env.observation_space, gym.spaces.Box)
-        self.observation_space = gym.spaces.Box(
-            low=-np.ones_like(env.observation_space.low),
-            high=np.ones_like(env.observation_space.low),
-        )
-    def observation(self, obs):
-        n_obs = obs.copy()
-        # -> [0, orig_high - orig_low]
-        n_obs -= self.env.observation_space.low
-        # -> [0, 2]
-        n_obs /= (self.env.observation_space.high - self.env.observation_space.low) / 2
-        # action is in [-1, 1]
-        return n_obs - 1
+class PFRLEnv:
+    """Translate Gymnasium transitions only at the PFRL 0.4 boundary."""
+
+    def __init__(self, env, seed):
+        self.env = gym.wrappers.RescaleAction(env, np.float32(-1), np.float32(1))
+        self.spec = env.spec
+        self.action_space = self.env.action_space
+        self.observation_space = gym.spaces.Box(-1., 1., env.observation_space.shape)
+        self.seed(seed)
+
+    def seed(self, seed):
+        self.next_seed = seed
+        self.action_space.seed(seed)
+
+    def _normalize(self, obs):
+        space = self.env.observation_space
+        return (2 * (obs - space.low) / (space.high - space.low) - 1).astype(np.float32)
+
+    def reset(self):
+        obs, _ = self.env.reset(seed=self.next_seed)
+        self.next_seed = None
+        return self._normalize(obs)
+
+    def step(self, action):
+        obs, reward, terminated, truncated, info = self.env.step(action)
+        # PFRL resets on needs_reset but still bootstraps from a timeout.
+        info["needs_reset"] = truncated
+        return self._normalize(obs), reward, terminated, info
+
+    def close(self):
+        self.env.close()
 
 
 def main():
@@ -50,7 +62,7 @@ def main():
         "--env",
         type=str,
         default="cartpole-swingup-v0",
-        help="Cart pole balancing environment on AgX Dynamics",
+        help="Registered ClassicGym environment ID",
     )
     parser.add_argument(
         "--num-envs", type=int, default=1, help="Number of envs run in parallel."
@@ -97,7 +109,7 @@ def main():
         "--log-level", type=int, default=logging.INFO, help="Level of the root logger."
     )
     parser.add_argument(
-        "--monitor", action="store_true", help="Wrap env with gym.wrappers.Monitor."
+        "--monitor", action="store_true", help="Include episode statistics in info."
     )
     parser.add_argument(
         "--async", action="store_true", help="Async training"
@@ -149,23 +161,13 @@ def main():
     args.outdir = experiments.prepare_output_dir(args, args.outdir)
 
     def make_env(process_idx, test):
-        env = gym.make(args.env)
+        env = gym.make(args.env, render_mode="human" if args.render else None)
         # Use different random seeds for train and test envs
         process_seed = int(process_seeds[process_idx])
         env_seed = 2 ** 32 - 1 - process_seed if test else process_seed
-        env.seed(env_seed)
-        # Cast observations to float32 because our model uses float32
-        env = pfrl.wrappers.CastObservationToFloat32(env)
-        env = NormalizeObsSpace(env)
-        env = pfrl.wrappers.NormalizeActionSpace(env)
         if args.monitor:
-            from baselines import bench
-            env = bench.Monitor(env, args.outdir, allow_early_resets=True)
-            #env = pfrl.wrappers.Monitor(env, args.outdir)
-        #if not test:
-        #    env = pfrl.wrappers.ScaleReward(env, 1e-3)
-        if args.render:
-            env = pfrl.wrappers.Render(env)
+            env = gym.wrappers.RecordEpisodeStatistics(env)
+        env = PFRLEnv(env, env_seed)
         return env
 
     def make_batch_env(test):
@@ -177,14 +179,14 @@ def main():
         )
 
     # Only for getting timesteps, and obs-action spaces
-    sample_env = gym.make(args.env)
+    sample_env = PFRLEnv(gym.make(args.env), args.seed)
     timestep_limit = sample_env.spec.max_episode_steps 
     obs_space = sample_env.observation_space
     action_space = sample_env.action_space
     print("Observation space:", obs_space)
     print("Action space:", action_space)
 
-    del sample_env
+    sample_env.close()
 
     assert isinstance(action_space, gym.spaces.Box)
     obs_size = obs_space.low.size

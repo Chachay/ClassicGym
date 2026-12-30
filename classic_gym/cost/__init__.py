@@ -1,3 +1,4 @@
+from classic_gym._symbolic import lambdify_tensor
 import sympy as sy
 import numpy as np
 from scipy.signal import cont2discrete
@@ -36,12 +37,22 @@ class CostModel(object):
         Vq = V.jacobian(q)
         Vqq = sy.derive_by_array(Vq, q)
 
-        return (*[sy.lambdify([q,u], F, ["numpy"]) for F in [np.squeeze(Lqq), np.squeeze(Luu), np.squeeze(Luq), Lq, Lu, L]], 
-                *[sy.lambdify([q], F, ["numpy"]) for F in [np.squeeze(Vqq), Vq, V]])
+        return (
+            lambdify_tensor([q, u], Lqq),
+            lambdify_tensor([q, u], Luu),
+            lambdify_tensor([q, u], Luq),
+            sy.lambdify([q, u], Lq, "numpy"),
+            sy.lambdify([q, u], Lu, "numpy"),
+            sy.lambdify([q, u], L, "numpy"),
+            lambdify_tensor([q], Vqq),
+            sy.lambdify([q], Vq, "numpy"),
+            sy.lambdify([q], V, "numpy"),
+        )
+
 
 class quadraticCostModel(CostModel):
     def __init__(self, Q=None, R=None, q=None, r=None,
-                       Q_term=None, q_term=None, 
+                       Q_term=None, q_term=None,
                        x_ref=None, NX=None, NU=None):
         assert NX != None
         assert NU != None
@@ -70,7 +81,7 @@ class quadraticCostModel(CostModel):
             self.x_ref = x_ref
 
         super().__init__(NX=NX, NU=NU)
-    
+
     def gen_cost_sympy_function(self):
         q = sy.symbols('q:{0}'.format(self.NX))
         u = sy.symbols('u:{0}'.format(self.NU))
@@ -88,6 +99,6 @@ class quadraticCostModel(CostModel):
 
         L = q_vec.transpose()*Q_weight*q_vec + u_vec.transpose()*R_weight*u_vec\
             + q_weight.transpose()*q_vec + r_weight.transpose()*u_vec
-        V = q_vec.transpose()*Qf_weight*q_vec + q_weight.transpose()*q_vec
+        V = q_vec.transpose()*Qf_weight*q_vec + qf_weight.transpose()*q_vec
 
         return L, V
